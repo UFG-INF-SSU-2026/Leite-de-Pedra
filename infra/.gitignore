@@ -1,0 +1,5 @@
+# O estado guarda as chaves privadas e as senhas em texto claro.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars

@@ -8,6 +8,8 @@ registradas em auditoria.
 """
 
 import json
+import os
+import ssl
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -65,10 +67,14 @@ COLUNAS_USUARIO = (Usuario.usuario_id, Usuario.login, Usuario.nome, Usuario.pape
 def da_observabilidade(caminho, request):
     """GET na observabilidade com a mesma consulta; aqui só se aplica a permissão de admin."""
     url = f"{servicos.URL_OBSERVABILIDADE}/{caminho}"
+    # https quando a observabilidade está em outra instância (infra/): valida com a CA do projeto.
+    contexto = ssl.create_default_context(
+        cafile=os.getenv("MQTT_CA", str(servicos.RAIZ / ".local" / "mqtt" / "ca.crt"))
+    ) if url.startswith("https:") else None
     if request.url.query:
         url += f"?{request.url.query}"
     try:
-        with urllib.request.urlopen(url, timeout=3) as resposta:
+        with urllib.request.urlopen(url, timeout=3, context=contexto) as resposta:
             return json.load(resposta)
     except urllib.error.HTTPError as erro:  # 422 de parâmetro inválido, por exemplo
         with erro:

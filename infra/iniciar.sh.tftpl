@@ -1,0 +1,72 @@
+#!/bin/bash
+# Primeira partida da instância ${instancia}: Docker, código, segredos do SSM e
+# os serviços dela no compose. Log em /var/log/cloud-init-output.log.
+set -euxo pipefail
+export DEBIAN_FRONTEND=noninteractive HOME=/root
+
+apt-get update
+apt-get install -y docker.io docker-compose-v2 docker-buildx git python3-boto3
+
+git clone --depth 1 --branch '${branch}' '${repositorio}' /opt/leite-de-pedra
+cd /opt/leite-de-pedra
+
+# Só os segredos desta instância: a política IAM dela não lê o caminho das outras.
+python3 - <<'PY'
+import os
+import time
+
+import boto3
+from botocore.exceptions import BotoCoreError, ClientError
+
+prefixo = "${prefixo}/${instancia}/"
+ssm = boto3.client("ssm", region_name="${regiao}")
+for _ in range(30):  # o perfil IAM pode levar alguns segundos para valer
+    try:
+        paginas = list(ssm.get_paginator("get_parameters_by_path").paginate(
+            Path=prefixo, Recursive=True, WithDecryption=True))
+        break
+    except (BotoCoreError, ClientError) as erro:
+        print("SSM ainda indisponível:", erro)
+        time.sleep(10)
+else:
+    raise SystemExit("Sem acesso aos segredos em " + prefixo)
+
+os.umask(0o077)
+for pagina in paginas:
+    for parametro in pagina["Parameters"]:
+        destino = os.path.join(".local", parametro["Name"][len(prefixo):])
+        os.makedirs(os.path.dirname(destino), exist_ok=True)
+        with open(destino, "w") as arquivo:
+            arquivo.write(parametro["Value"])
+PY
+
+mkdir -p .local/mosquitto
+chmod 600 broker/mosquitto.acl
+# Os contêineres rodam como o usuário 1000 (ubuntu), dono dos segredos.
+chown -R 1000:1000 /opt/leite-de-pedra
+
+# O backend usa o perfil "default", sem chaves: o boto3 cai nas credenciais
+# temporárias do perfil IAM da instância (IMDSv2, hop limit 2 para o contêiner).
+mkdir -p /root/.aws
+printf '[default]\nregion = ${regiao}\n' > /root/.aws/config
+chmod 755 /root/.aws && chmod 644 /root/.aws/config
+
+cat > .env <<'EOF'
+HOST_UID=1000
+HOST_GID=1000
+AWS_DEFAULT_REGION=${regiao}
+BACKEND_AWS_PROFILE=default
+REKOGNITION_COLECAO=${colecao}
+FOTOS_BUCKET=${bucket}
+BANCO_ENDERECO=0.0.0.0
+BROKER_ENDERECO=0.0.0.0
+BACKEND_ENDERECO=0.0.0.0
+MQTT_HOST=${ip_broker}
+FILAS_DB_HOST=${ip_banco}
+FILAS_DB_PORT=5433
+OBSERVABILIDADE_URL=https://${ip_broker}:8090
+BACKEND_SEM_TLS=${sem_tls}
+EOF
+chmod 600 .env
+
+docker compose -f docker-compose.yml -f infra/compose.aws.yml up -d --build --no-deps ${servicos}

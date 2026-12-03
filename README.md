@@ -599,6 +599,43 @@ ele, o painel mostra "log do broker indisponível" nas conexões recusadas. Os
 ESP32 só pegam um firmware novo quando a simulação é reiniciada. O app em
 `mobile/` só precisa de um build novo se algo em `mobile/` mudar.
 
+### Execução na AWS (Terraform)
+
+[`infra/main.tf`](infra/main.tf) sobe quatro instâncias EC2 numa VPC própria:
+`banco`, `broker` (com a observabilidade, que lê o log dele), `processador` e
+`backend`. Cada uma recebe um certificado próprio, emitido pela CA do projeto
+com o IP privado (e o público, no broker e no backend). Por isso os ESP32, o app
+e o navegador que já confiam em `.local/mqtt/ca.crt` continuam valendo. Toda
+conversa entre instâncias usa TLS: MQTT 8883, PostgreSQL 5433 com `verify-full`
+e a observabilidade em HTTPS 8090. Cada security group só abre a porta para
+quem a usa. De fora, só o broker (8883) e o backend (8444) ficam abertos.
+
+Cada instância tem um perfil IAM próprio. Ele permite o Session Manager e a
+leitura dos próprios segredos no SSM Parameter Store, em
+`/leite-de-pedra/<instância>/`. Só o backend recebe Rekognition (na coleção
+criada aqui) e `s3:PutObject/GetObject/DeleteObject` em `leituras/*` do bucket
+criado aqui, que é privado e apaga as leituras em 1 dia. Não há SSH nem chave
+AWS nas máquinas: o backend usa as credenciais temporárias do perfil da
+instância (IMDSv2).
+
+```
+# Pré-requisitos: os scripts de configuração da Preparação (geram .local/)
+# e as mudanças em infra/ e no docker-compose.yml já na branch clonada.
+cd infra
+terraform init
+terraform apply                      # -var branch=marco4 para outra branch
+terraform output                     # painel, API do app, broker e as sessões SSM
+```
+
+Cada instância leva alguns minutos no primeiro boot, porque instala o Docker e
+compila a imagem. O log fica em `/var/log/cloud-init-output.log`. O primeiro
+admin se define pela sessão SSM do banco, depois de a pessoa se cadastrar pelo
+app: `cd /opt/leite-de-pedra && sudo ./banco/definir-papel.sh <login> admin`.
+Para o app, use `EXPO_PUBLIC_API_URL` igual à saída `api_do_app`. Para os
+ESP32, troque `BROKER` no firmware pelo IP da saída `broker`. O estado do
+Terraform (`infra/terraform.tfstate`) guarda as chaves e as senhas e fica fora
+do Git.
+
 ### Execução sem Docker
 
 Para a demonstração integrada, suba o banco uma vez e use três terminais na

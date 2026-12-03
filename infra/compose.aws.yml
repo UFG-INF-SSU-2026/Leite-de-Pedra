@@ -1,0 +1,11 @@
+# Acrescentado ao docker-compose.yml só nas instâncias da AWS (infra/iniciar.sh.tftpl).
+# A observabilidade roda na instância do broker (lê o log dele) e o backend a
+# consulta pela rede privada, então ela passa a publicar a porta e a servir HTTPS
+# com o certificado da instância.
+services:
+  observabilidade:
+    ports:
+      - "8090:8090"
+    environment:
+      OBSERVABILIDADE_CERT: /app/.local/mqtt/broker.crt
+      OBSERVABILIDADE_KEY: /app/.local/mqtt/broker.key
