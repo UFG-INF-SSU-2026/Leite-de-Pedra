@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router'
 import { ActivityIndicator, View } from 'react-native'
 import { useSessao } from '@/sessao'
-import { useCores } from '@/ui'
+import { Marca, useCores } from '@/ui'
 
 // Porta de entrada: sem sessão, o login; validador vai à catraca; os demais, aos ingressos.
 export default function Inicio() {
@@ -9,7 +9,8 @@ export default function Inicio() {
   const cores = useCores()
   if (carregando) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: cores.fundo }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, backgroundColor: cores.fundo }}>
+        <Marca tamanho={72} />
         <ActivityIndicator color={cores.destaque} />
       </View>
     )

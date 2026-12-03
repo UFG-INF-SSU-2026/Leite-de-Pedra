@@ -10,7 +10,9 @@ export default function Layout() {
       <StatusBar style="auto" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: cores.superficie },
+          headerStyle: { backgroundColor: cores.fundo },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: '700' },
           headerTintColor: cores.texto,
           contentStyle: { backgroundColor: cores.fundo },
           headerBackTitle: 'Voltar',
@@ -20,7 +22,7 @@ export default function Layout() {
         <Stack.Screen name="entrar" options={{ title: 'Entrar', headerShown: false }} />
         <Stack.Screen name="cadastro" options={{ title: 'Criar conta' }} />
         <Stack.Screen name="ingressos" options={{ title: 'Meus ingressos', headerBackVisible: false }} />
-        <Stack.Screen name="ingresso/[id]" options={{ title: 'Ingresso' }} />
+        <Stack.Screen name="ingresso/[id]" options={{ title: 'Seu ingresso' }} />
         <Stack.Screen name="catraca" options={{ title: 'Catraca', headerBackVisible: false }} />
       </Stack>
     </ProvedorSessao>

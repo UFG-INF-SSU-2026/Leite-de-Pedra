@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { CapturaRosto, PedirCamera } from '@/CapturaRosto'
 import { useSessao } from '@/sessao'
-import { Botao, Campo, Erro, Paragrafo, Tela, Titulo, useCores } from '@/ui'
+import { Botao, Campo, Cartao, Erro, formatarCodigo, nomeDaFila, Paragrafo, Passos, Tela, Titulo, useCores } from '@/ui'
 
 // Leitura na catraca, só para validadores: o QR do ingresso, o rosto de quem
 // está entrando e a decisão do processador (que confere o papel do validador,
@@ -87,12 +87,12 @@ export default function Catraca() {
     <Tela>
       {cabecalho}
       <View style={{ gap: 8 }}>
-        <Text style={{ color: cores.suave, fontSize: 14 }}>Fila desta catraca</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Text style={{ color: cores.suave, fontSize: 13, fontWeight: '700', letterSpacing: 0.8 }}>ESTA CATRACA ATENDE A</Text>
+        <View accessibilityRole="radiogroup" style={[estilos.segmentos, { backgroundColor: cores.neutroFundo }]}>
           {FILAS.map(f => (
             <Pressable key={f} accessibilityRole="radio" accessibilityState={{ selected: fila === f }} onPress={() => escolherFila(f)}
-              style={[estilos.opcao, { borderColor: fila === f ? cores.destaque : cores.linha, backgroundColor: fila === f ? cores.destaque : cores.superficie }]}>
-              <Text style={{ color: fila === f ? cores.sobreDestaque : cores.texto, fontWeight: '600' }}>{f}</Text>
+              style={[estilos.opcao, fila === f && { backgroundColor: cores.superficie, boxShadow: cores.sombra }]}>
+              <Text style={{ color: fila === f ? cores.texto : cores.suave, fontWeight: '700', fontSize: 16 }}>{nomeDaFila(f)}</Text>
             </Pressable>
           ))}
         </View>
@@ -102,8 +102,9 @@ export default function Catraca() {
         : !ingresso ? <LerIngresso aoLer={setIngresso} />
         : (
           <>
+            <Passos atual={2} total={2} rotulo="Rosto da pessoa" />
             <Titulo>Rosto da pessoa</Titulo>
-            <Paragrafo>Ingresso {ingresso}. Aponte a câmera para o rosto de quem está entrando.</Paragrafo>
+            <Paragrafo>Ingresso {formatarCodigo(ingresso)}. Aponte a câmera para o rosto de quem está entrando.</Paragrafo>
             <Erro mensagem={erro} />
             <CapturaRosto camera="back" aoConfirmar={validar} enviando={enviando} textoConfirmar="Validar entrada" />
             <Botao titulo="Ler outro ingresso" aoTocar={proxima} secundario desativado={enviando} />
@@ -135,6 +136,7 @@ function LerIngresso({ aoLer }: { aoLer: (codigo: string) => void }) {
 
   return (
     <View style={{ gap: 12 }}>
+      <Passos atual={1} total={2} rotulo="QR do ingresso" />
       <Titulo>QR do ingresso</Titulo>
       <Paragrafo>Peça para a pessoa abrir o ingresso no app e aponte a câmera para o QR.</Paragrafo>
       {!permissao ? null : !permissao.granted ? <PedirCamera podePedir={permissao.canAskAgain} pedir={pedirPermissao} /> : (
@@ -145,9 +147,11 @@ function LerIngresso({ aoLer }: { aoLer: (codigo: string) => void }) {
         </View>
       )}
       <Erro mensagem={aviso} />
-      <Campo rotulo="Ou digite o código" value={digitado} onChangeText={t => setDigitado(t.toUpperCase())}
-        autoCapitalize="characters" maxLength={12} placeholder="12 letras e números" />
-      <Botao titulo="Usar este código" aoTocar={() => receber(digitado)} desativado={digitado.length !== 12} secundario />
+      <Cartao style={{ gap: 12 }}>
+        <Campo rotulo="QR não lê? Digite o código" value={digitado} onChangeText={t => setDigitado(t.toUpperCase())}
+          autoCapitalize="characters" maxLength={12} placeholder="12 letras e números" />
+        <Botao titulo="Usar este código" aoTocar={() => receber(digitado)} desativado={digitado.length !== 12} secundario />
+      </Cartao>
     </View>
   )
 }
@@ -174,7 +178,7 @@ function TelaResultado({ resultado, foto, aoContinuar }: { resultado: Resultado;
           ? 'O rosto confere com o dono do ingresso. Ele foi marcado como usado.'
           : MOTIVOS[resultado.motivo ?? ''] ?? 'A entrada não foi confirmada.'}
       </Text>
-      <Text style={[estilos.resultadoTexto, { opacity: 0.8 }]}>Ingresso {resultado.ingressoId}</Text>
+      <Text style={[estilos.resultadoTexto, { opacity: 0.8 }]}>Ingresso {formatarCodigo(resultado.ingressoId)}</Text>
       <Pressable accessibilityRole="button" onPress={aoContinuar} style={estilos.resultadoBotao}>
         <Text style={{ color: aparencia.fundo, fontSize: 18, fontWeight: '700' }}>Próxima pessoa</Text>
       </Pressable>
@@ -183,13 +187,14 @@ function TelaResultado({ resultado, foto, aoContinuar }: { resultado: Resultado;
 }
 
 const estilos = StyleSheet.create({
-  opcao: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 10, borderWidth: 1 },
-  leitor: { width: '100%', aspectRatio: 1, borderRadius: 16, overflow: 'hidden', borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  segmentos: { flexDirection: 'row', padding: 4, borderRadius: 14, gap: 4 },
+  opcao: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 10 },
+  leitor: { width: '100%', aspectRatio: 1, borderRadius: 20, overflow: 'hidden', borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   mira: { width: '60%', aspectRatio: 1, borderWidth: 3, borderColor: '#ffffff', borderRadius: 16, opacity: 0.85 },
   resultado: { flex: 1, padding: 28, justifyContent: 'center', gap: 16 },
   resultadoTitulo: { color: '#ffffff', fontSize: 36, fontWeight: '800' },
   rosto: { width: 160, aspectRatio: 3 / 4, borderRadius: 12, borderWidth: 3, borderColor: '#ffffff' },
   pessoaNome: { color: '#ffffff', fontSize: 26, fontWeight: '700' },
   resultadoTexto: { color: '#ffffff', fontSize: 18, lineHeight: 26 },
-  resultadoBotao: { backgroundColor: '#ffffff', borderRadius: 12, paddingVertical: 16, alignItems: 'center', marginTop: 16 },
+  resultadoBotao: { backgroundColor: '#ffffff', borderRadius: 14, paddingVertical: 16, alignItems: 'center', marginTop: 16 },
 })

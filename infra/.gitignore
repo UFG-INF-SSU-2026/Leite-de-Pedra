@@ -3,3 +3,6 @@
 *.tfstate
 *.tfstate.*
 *.tfvars
+
+# Senhas e endereços da nuvem, só para quem subiu.
+acessos.md

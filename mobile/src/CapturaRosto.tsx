@@ -45,6 +45,7 @@ export function CapturaRosto({ aoConfirmar, enviando, camera: cameraInicial = 'f
         {foto
           ? <Image source={{ uri: `data:image/jpg;base64,${foto}` }} style={StyleSheet.absoluteFill} accessibilityLabel="Foto do rosto" />
           : <CameraView ref={camera} style={StyleSheet.absoluteFill} facing={lado} onCameraReady={() => setPronta(true)} />}
+        {!foto && <View pointerEvents="none" style={estilos.oval} />}
       </View>
       <Erro mensagem={erro} />
       {foto ? (
@@ -54,7 +55,7 @@ export function CapturaRosto({ aoConfirmar, enviando, camera: cameraInicial = 'f
         </>
       ) : (
         <>
-          <Paragrafo>Rosto de frente, sem óculos escuros nem boné, com boa luz.</Paragrafo>
+          <Paragrafo>Encaixe o rosto no oval, de frente, sem óculos escuros nem boné e com boa luz.</Paragrafo>
           <Botao titulo="Tirar foto" aoTocar={tirar} desativado={!pronta} />
           <Botao titulo={lado === 'front' ? 'Usar a câmera traseira' : 'Usar a câmera frontal'} aoTocar={trocarCamera} secundario />
         </>
@@ -75,5 +76,7 @@ export function PedirCamera({ podePedir, pedir }: { podePedir: boolean; pedir: (
 }
 
 const estilos = StyleSheet.create({
-  moldura: { width: '100%', aspectRatio: 3 / 4, borderRadius: 16, overflow: 'hidden', borderWidth: 1 },
+  moldura: { width: '100%', aspectRatio: 3 / 4, borderRadius: 20, overflow: 'hidden', borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center' },
+  oval: { width: '62%', aspectRatio: 3 / 4, borderRadius: 999, borderWidth: 3, borderColor: '#ffffff', opacity: 0.85 },
 })

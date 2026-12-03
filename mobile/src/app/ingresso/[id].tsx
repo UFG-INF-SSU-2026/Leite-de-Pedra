@@ -1,41 +1,22 @@
 import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
-import type { Filas, Ingresso, Semaforo } from '@/api'
+import type { Ingresso } from '@/api'
+import { PainelFilas } from '@/Filas'
 import { useSessao } from '@/sessao'
-import { Erro, Paragrafo, Selo, Tela, useCores } from '@/ui'
+import { Erro, formatarCodigo, nomeDaFila, Paragrafo, Selo, Tela, useCores } from '@/ui'
 
-const SEMAFORO: Record<Semaforo, { texto: string; cor: string }> = {
-  livre: { texto: 'Livre', cor: '#1d9a52' },
-  atencao: { texto: 'Atenção', cor: '#c98a00' },
-  bloqueada: { texto: 'Lotada', cor: '#c4321f' },
-}
-const INTERVALO_FILAS_MS = 3000
+const INTERVALO_MS = 3000
 
-function nomeDaFila(filaId: string) {
-  return `Fila ${filaId.replace('fila-', '').toUpperCase()}`
-}
-
-// Em qual fila entrar: a recomendada pelo processador para quem está chegando,
-// atualizada enquanto a tela está aberta.
-function QualFila({ filas }: { filas: Filas }) {
+function Passo({ numero, texto }: { numero: number; texto: string }) {
   const cores = useCores()
-  if (!filas.recomendada) return <Paragrafo>Sem dados das filas agora. Siga a sinalização do local.</Paragrafo>
   return (
-    <View style={{ alignSelf: 'stretch', gap: 10, padding: 16, borderRadius: 16, backgroundColor: cores.superficie }}
-      accessible accessibilityLabel={`Entre na ${nomeDaFila(filas.recomendada)}`}>
-      <Text style={{ color: cores.suave, fontSize: 14 }}>Entre na</Text>
-      <Text style={{ color: cores.texto, fontSize: 32, fontWeight: '800' }}>{nomeDaFila(filas.recomendada)}</Text>
-      {filas.filas.map(f => (
-        <View key={f.filaId} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: SEMAFORO[f.semaforo].cor }} />
-          <Text style={{ color: cores.texto, fontSize: 15, fontVariant: ['tabular-nums'] }}>
-            {nomeDaFila(f.filaId)}: {SEMAFORO[f.semaforo].texto}, {f.ocupacao} pessoa(s)
-            {f.tempoEsperaEstimado != null ? `, ~${f.tempoEsperaEstimado} s` : ''}
-          </Text>
-        </View>
-      ))}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: cores.destaqueFundo, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: cores.destaque, fontWeight: '800' }}>{numero}</Text>
+      </View>
+      <Text style={{ color: cores.texto, fontSize: 15, flex: 1 }}>{texto}</Text>
     </View>
   )
 }
@@ -48,7 +29,6 @@ export default function TelaIngresso() {
   const cores = useCores()
   const [ingresso, setIngresso] = useState<Ingresso | null>(null)
   const [erro, setErro] = useState<string | null>(null)
-  const [filas, setFilas] = useState<Filas | null>(null)
 
   useFocusEffect(useCallback(() => {
     if (!sessao) return
@@ -61,15 +41,14 @@ export default function TelaIngresso() {
       .catch(e => setErro((e as Error).message))
   }, [api, sessao, id]))
 
-  // Enquanto a tela está aberta: as filas e o próprio ingresso, que vira "usado" ao passar na catraca.
+  // Enquanto a tela está aberta, o ingresso vira "usado" ao passar na catraca.
   useFocusEffect(useCallback(() => {
     if (!sessao) return
     const atualizar = () => {
-      api<Filas>('/filas').then(setFilas).catch(() => setFilas(null))
       api<Ingresso[]>('/ingressos').then(meus => setIngresso(meus.find(i => i.ingressoId === id) ?? null)).catch(() => {})
     }
     atualizar()
-    const relogio = setInterval(atualizar, INTERVALO_FILAS_MS)
+    const relogio = setInterval(atualizar, INTERVALO_MS)
     return () => clearInterval(relogio)
   }, [api, sessao, id]))
 
@@ -81,23 +60,58 @@ export default function TelaIngresso() {
     <Tela>
       <Erro mensagem={erro} />
       {ingresso && (
-        <View style={{ alignItems: 'center', gap: 16, marginTop: 8 }}>
-          <Selo texto={usado ? 'Já usado' : 'Válido para uma entrada'} ativo={!usado} />
-          {!usado && filas && <QualFila filas={filas} />}
-          <View style={{ padding: 20, borderRadius: 16, backgroundColor: '#ffffff', opacity: usado ? 0.35 : 1 }}
-            accessible accessibilityLabel={`QR code do ingresso ${ingresso.ingressoId}`}>
-            <QRCode value={ingresso.ingressoId} size={240} color="#000000" backgroundColor="#ffffff" ecl="M" />
+        <>
+          {!usado && <PainelFilas />}
+
+          <View style={[estilos.bilhete, { backgroundColor: cores.superficie, borderColor: cores.linha, boxShadow: cores.sombra }]}>
+            <View style={[estilos.topo, { backgroundColor: usado ? cores.neutroFundo : cores.destaque }]}>
+              <Text style={{ color: usado ? cores.suave : cores.sobreDestaque, fontSize: 12, fontWeight: '700', letterSpacing: 1.2 }}>
+                LEITE DE PEDRA
+              </Text>
+              <Text style={{ color: usado ? cores.texto : cores.sobreDestaque, fontSize: 22, fontWeight: '800' }}>Entrada única</Text>
+            </View>
+
+            <View style={{ alignItems: 'center', gap: 14, padding: 20 }}>
+              <Selo texto={usado ? 'Já usado' : 'Válido'} ativo={!usado} />
+              <View style={{ padding: 16, borderRadius: 16, backgroundColor: '#ffffff', opacity: usado ? 0.3 : 1 }}
+                accessible accessibilityLabel={`QR code do ingresso ${formatarCodigo(ingresso.ingressoId)}`}>
+                <QRCode value={ingresso.ingressoId} size={220} color="#000000" backgroundColor="#ffffff" ecl="M" />
+              </View>
+              <Text selectable style={{ color: cores.texto, fontSize: 20, fontWeight: '700', letterSpacing: 2, fontVariant: ['tabular-nums'] }}>
+                {formatarCodigo(ingresso.ingressoId)}
+              </Text>
+            </View>
+
+            {/* Picote: dois recortes nas bordas e a linha tracejada. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View style={[estilos.recorte, { backgroundColor: cores.fundo, marginLeft: -12 }]} />
+              <View style={{ flex: 1, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: cores.linha }} />
+              <View style={[estilos.recorte, { backgroundColor: cores.fundo, marginRight: -12 }]} />
+            </View>
+
+            <View style={{ padding: 20, gap: 12 }}>
+              {usado ? (
+                <Paragrafo>
+                  Usado em {new Date(ingresso.usadoEm!).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
+                  {ingresso.filaEntrada ? ` na ${nomeDaFila(ingresso.filaEntrada)}` : ''}. Bom evento!
+                </Paragrafo>
+              ) : (
+                <>
+                  <Passo numero={1} texto="Vá para a fila indicada acima. Ela muda ao vivo." />
+                  <Passo numero={2} texto="Mostre este QR para quem está na catraca." />
+                  <Passo numero={3} texto="Olhe para a câmera. Se o rosto for o seu, a entrada é liberada." />
+                </>
+              )}
+            </View>
           </View>
-          <Text selectable style={{ color: cores.texto, fontSize: 24, fontWeight: '700', letterSpacing: 2, fontVariant: ['tabular-nums'] }}>
-            {ingresso.ingressoId}
-          </Text>
-          <Paragrafo>
-            {usado
-              ? `Usado em ${new Date(ingresso.usadoEm!).toLocaleString('pt-BR')}${ingresso.filaEntrada ? ` na ${ingresso.filaEntrada}` : ''}.`
-              : 'Na catraca, mostre este QR ao validador e olhe para a câmera. A entrada é liberada quando o rosto confere com o seu cadastro.'}
-          </Paragrafo>
-        </View>
+        </>
       )}
     </Tela>
   )
 }
+
+const estilos = StyleSheet.create({
+  bilhete: { borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  topo: { paddingHorizontal: 20, paddingVertical: 18, gap: 2 },
+  recorte: { width: 24, height: 24, borderRadius: 12 },
+})
