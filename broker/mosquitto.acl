@@ -36,6 +36,8 @@ topic read fila/+/estado
 # resultados que as catracas esperam. O acompanhamento ao vivo é do observador.
 user backend
 topic write fila/+/leitura
+# Botão "entrei na fila" do app: simula a passagem pelo sensor de entrada.
+topic write fila/+/contagem
 topic read fila/+/resultado
 
 # Observabilidade: lê tudo e não escreve nada além do próprio status. Lê as

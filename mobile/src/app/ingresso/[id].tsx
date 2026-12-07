@@ -61,7 +61,7 @@ export default function TelaIngresso() {
       <Erro mensagem={erro} />
       {ingresso && (
         <>
-          {!usado && <PainelFilas />}
+          {!usado && <PainelFilas ingressoId={ingresso.ingressoId} />}
 
           <View style={[estilos.bilhete, { backgroundColor: cores.superficie, borderColor: cores.linha, boxShadow: cores.sombra }]}>
             <View style={[estilos.topo, { backgroundColor: usado ? cores.neutroFundo : cores.destaque }]}>

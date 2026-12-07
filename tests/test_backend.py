@@ -154,6 +154,45 @@ class BackendTest(unittest.TestCase):
                 self.assertEqual(len(resposta["filas"]), sum(f["enlaceAtivo"] for f in filas))
         motor.dispose()
 
+    def test_botao_entrar_na_fila(self):
+        motor = motor_teste()
+        app_modulo = carregar_backend()
+        cadastrar(motor, Usuario(usuario_id="u-ana", login="ana", nome="Ana", face_id="f-ana",
+                                 senha_hash=gerar_hash_senha("senha-da-ana")))
+        cadastrar(motor, Usuario(usuario_id="u-bia", login="bia", nome="Bia", face_id="f-bia",
+                                 senha_hash=gerar_hash_senha("senha-da-bia")))
+        ao_vivo = {"filas": [{"filaId": "fila-a", "enlaceAtivo": True,
+                              "estado": {"semaforo": "livre", "ocupacao": 0, "tempoEsperaEstimado": 0}}]}
+        publicadas = []
+
+        def publicar(topico, conteudo, qos):
+            publicadas.append((topico, json.loads(conteudo)))
+            # Faz o papel do processador: grava a chegada como ele gravaria.
+            EstadoFilas(motor).aplicar("fila-a", ler_evento(topico, conteudo))
+
+        with TestClient(app_modulo.app) as api, \
+             patch.object(app_modulo.admin, "da_observabilidade", return_value=ao_vivo), \
+             patch.object(app_modulo.cliente_mqtt, "is_connected", return_value=True), \
+             patch.object(app_modulo.cliente_mqtt, "publish", side_effect=publicar):
+            def entrar(login, senha):
+                return {"Authorization": "Bearer " + api.post(
+                    "/sessoes", json={"login": login, "senha": senha}).json()["token"]}
+            ana, bia = entrar("ana", "senha-da-ana"), entrar("bia", "senha-da-bia")
+            ingresso = api.post("/ingressos", headers=ana).json()["ingressoId"]
+            caminho = f"/ingressos/{ingresso}/fila"
+
+            self.assertEqual(api.post(caminho, json={"filaId": "fila-a"}, headers=bia).status_code, 404)
+            self.assertEqual(api.post(caminho, json={"filaId": "fila-z"}, headers=ana).status_code, 409)
+            self.assertEqual(api.post(caminho, json={"filaId": "fila-a"}, headers=ana).status_code, 200)
+            self.assertEqual(api.post(caminho, json={"filaId": "fila-a"}, headers=ana).status_code, 409)
+
+        self.assertEqual(len(publicadas), 1)
+        topico, chegada = publicadas[0]
+        self.assertEqual(topico, "fila/fila-a/contagem")
+        self.assertEqual((chegada["event_id"], chegada["source"]), (f"app-{ingresso}", "backend"))
+        self.assertEqual(EstadoFilas(motor).ocupacao("fila-a"), 1)
+        motor.dispose()
+
 
 if __name__ == "__main__":
     unittest.main()

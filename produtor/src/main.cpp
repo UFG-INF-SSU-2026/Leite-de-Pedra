@@ -18,7 +18,7 @@ const char *ID_CLIENTE = "wokwi-sensores";
 // ESP32 das filas: cada fila tem um sensor na entrada e outro na saída.
 // Ele só publica movimentos; quem calcula ocupação e espera é o processador.
 // Mensagens no contrato comum (docs/ARQUITETURA.md, "Contrato das mensagens").
-const char *BROKER = "host.wokwi.internal";
+const char *BROKER = MQTT_BROKER;  // gravado por preparar-wokwi.py
 const char *USUARIO = "produtor";  // também o source: o broker usa o usuário como client id
 const char *TOPICO_STATUS = "sistema/produtor/status";
 const unsigned long INTERVALO_SENSOR_MS = 200;
@@ -137,20 +137,32 @@ void verificarSensor(Sensor &sensor) {
 }
 
 // Simulação: "chegada fila-a" ou "saida fila-b" na serial vale como uma pessoa
-// passando pelo sensor. É por aqui que o teste e2e (tests/e2e_completo.py) lota
-// as filas pela porta RFC 2217 do Wokwi, já que o slider do HC-SR04 não aceita automação.
+// passando pelo sensor; "chegada fila-a 5" vale como cinco. É por aqui que o teste
+// e2e (tests/e2e_completo.py) lota as filas pela porta RFC 2217 do Wokwi, já que o
+// slider do HC-SR04 não aceita automação.
 void lerComandoSerial() {
   if (!Serial.available()) return;
   String linha = Serial.readStringUntil('\n');
   linha.trim();
   int espaco = linha.indexOf(' ');
+  int espaco2 = linha.indexOf(' ', espaco + 1);
   String acao = linha.substring(0, espaco);
-  String fila = linha.substring(espaco + 1);
+  String fila = espaco2 > 0 ? linha.substring(espaco + 1, espaco2) : linha.substring(espaco + 1);
+  int quantidade = espaco2 > 0 ? linha.substring(espaco2 + 1).toInt() : 1;
   for (Sensor &sensor : sensores) {
     bool saida = strcmp(sensor.tipo, "saida") == 0;
-    if (espaco > 0 && fila == sensor.fila && acao == (saida ? "saida" : "chegada")) {
-      Serial.printf("%s simulada na %s\n", saida ? "Saída" : "Chegada", sensor.fila);
-      publicarEvento(sensor.fila, sensor.tipo);
+    if (espaco > 0 && quantidade >= 1 && quantidade <= 20 &&
+        fila == sensor.fila && acao == (saida ? "saida" : "chegada")) {
+      for (int i = 1; i <= quantidade; i++) {
+        Serial.printf("%s simulada na %s (%d/%d)\n", saida ? "Saída" : "Chegada", sensor.fila, i, quantidade);
+        publicarEvento(sensor.fila, sensor.tipo);
+        // Espaçadas como pessoas de verdade: o processador não conta como atendimento
+        // saídas a menos de 1 s uma da outra (INTERVALO_MINIMO_ATENDIMENTO).
+        if (i < quantidade) {
+          unsigned long inicio = millis();
+          while (millis() - inicio < 1500) { mqtt.loop(); delay(10); }
+        }
+      }
       return;
     }
   }

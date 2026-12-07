@@ -251,6 +251,36 @@ def filas_agora(request: Request, _=Depends(sessao)):
     return {"filas": filas, "recomendada": melhor["filaId"] if melhor else None}
 
 
+class EntradaNaFila(BaseModel):
+    filaId: str = Field(pattern=r"^fila-[a-z0-9-]{1,32}$")
+
+
+@app.post("/ingressos/{ingresso_id}/fila")
+def entrar_na_fila(ingresso_id: str, dados: EntradaNaFila, request: Request, cliente=Depends(sessao)):
+    """Botão do app: o dono do ingresso avisa que entrou numa fila, e isso conta como
+    uma chegada no sensor de entrada dela. Uma vez por ingresso."""
+    # ponytail: simulação da passagem pelo sensor, para demonstrar sem o Wokwi;
+    # num evento real quem conta é só o sensor.
+    evento_id = f"app-{ingresso_id}"
+    with sessao_backend() as s:
+        ingresso = s.get(Ingresso, ingresso_id)
+        if ingresso is None or ingresso.usuario_id != cliente["sub"]:
+            raise HTTPException(404, "Este ingresso não está na sua conta.")
+        if ingresso.usado_em or ingresso.cancelado_em:
+            raise HTTPException(409, "Este ingresso não vale mais para entrar.")
+        if s.scalar(select(Movimento.evento_id).where(Movimento.evento_id == evento_id,
+                                                      Movimento.tipo == "contagem").limit(1)):
+            raise HTTPException(409, "Você já entrou numa fila com este ingresso.")
+    if dados.filaId not in {f["filaId"] for f in filas_agora(request)["filas"]}:
+        raise HTTPException(409, "Esta fila não está funcionando agora.")
+    if not cliente_mqtt.is_connected():
+        raise HTTPException(503, "Sem conexão com o broker. Tente de novo.")
+    chegada = evento("contagem", "backend", {"filaId": dados.filaId, "ingressoId": ingresso_id},
+                     event_id=evento_id)
+    cliente_mqtt.publish(f"fila/{dados.filaId}/contagem", json.dumps(chegada), qos=1)
+    return {"filaId": dados.filaId}
+
+
 def encerrar_sem_resposta(evento_id, correlacao, payload):
     """Sem resultado a tempo: grava indeterminado para o processador, ao voltar, não
     decidir a leitura (nem gastar o ingresso) depois do 504. Se ele decidiu nesse

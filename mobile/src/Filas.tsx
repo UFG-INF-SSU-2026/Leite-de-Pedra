@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import type { FilaAgora, Filas, Semaforo } from './api'
 import { useSessao } from './sessao'
-import { Cartao, nomeDaFila, Paragrafo, textoEspera, useCores } from './ui'
+import { Botao, Cartao, Erro, nomeDaFila, Paragrafo, textoEspera, useCores } from './ui'
 
 // Qual fila procurar, ao vivo. A regra é do backend (GET /filas): a recomendada
 // é a de melhor semáforo e, entre iguais, a de menor espera. Assim, com a Fila A
@@ -75,9 +75,28 @@ function LinhaFila({ fila }: { fila: FilaAgora }) {
   )
 }
 
-export function PainelFilas() {
+// Com ingressoId, mostra os botões "Entrei na fila": o backend conta a chegada como
+// se a pessoa tivesse passado pelo sensor de entrada daquela fila.
+export function PainelFilas({ ingressoId }: { ingressoId?: string }) {
   const cores = useCores()
+  const { api } = useSessao()
   const { filas, semConexao, mudouPara, dispensarMudanca } = useFilas()
+  const [entrou, setEntrou] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState<string | null>(null)
+  const [erroEntrada, setErroEntrada] = useState<string | null>(null)
+
+  const entrarNaFila = async (filaId: string) => {
+    setEnviando(filaId)
+    setErroEntrada(null)
+    try {
+      await api(`/ingressos/${ingressoId}/fila`, { metodo: 'POST', corpo: { filaId } })
+      setEntrou(filaId)
+    } catch (e) {
+      setErroEntrada((e as Error).message)
+    } finally {
+      setEnviando(null)
+    }
+  }
 
   if (!filas?.recomendada) {
     return (
@@ -127,6 +146,19 @@ export function PainelFilas() {
 
       <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: cores.linha }} />
       {filas.filas.map(f => <LinhaFila key={f.filaId} fila={f} />)}
+
+      {ingressoId && (entrou ? (
+        <Paragrafo>Você entrou na {nomeDaFila(entrou)}. Na catraca, mostre o QR abaixo.</Paragrafo>
+      ) : (
+        <View style={{ gap: 8 }}>
+          {filas.filas.map(f => (
+            <Botao key={f.filaId} titulo={`Entrei na ${nomeDaFila(f.filaId)}`}
+              secundario={f.filaId !== filas.recomendada} carregando={enviando === f.filaId}
+              desativado={enviando !== null} aoTocar={() => entrarNaFila(f.filaId)} />
+          ))}
+          <Erro mensagem={erroEntrada} />
+        </View>
+      ))}
     </Cartao>
   )
 }

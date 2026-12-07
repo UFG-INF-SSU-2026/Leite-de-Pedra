@@ -51,6 +51,16 @@ mkdir -p /root/.aws
 printf '[default]\nregion = ${regiao}\n' > /root/.aws/config
 chmod 755 /root/.aws && chmod 644 /root/.aws/config
 
+%{ if instancia == "backend" ~}
+# Certificado público para o app e o navegador: o iPhone e o Expo Go (sobretudo no
+# Android) não confiam numa CA instalada à mão. A CA do projeto continua valendo
+# entre as instâncias. O certbot renova sozinho (timer) e o hook troca o arquivo.
+apt-get install -y certbot
+certbot certonly --standalone -n --agree-tos --register-unsafely-without-email -d '${dominio}' \
+  --deploy-hook 'install -o 1000 -g 1000 -m 600 "$RENEWED_LINEAGE/fullchain.pem" /opt/leite-de-pedra/.local/backend/servidor.crt && install -o 1000 -g 1000 -m 600 "$RENEWED_LINEAGE/privkey.pem" /opt/leite-de-pedra/.local/backend/servidor.key && (cd /opt/leite-de-pedra && docker compose restart backend || true)' \
+  || echo "Let's Encrypt falhou: o backend segue com o certificado da CA do projeto."
+
+%{ endif ~}
 cat > .env <<'EOF'
 HOST_UID=1000
 HOST_GID=1000

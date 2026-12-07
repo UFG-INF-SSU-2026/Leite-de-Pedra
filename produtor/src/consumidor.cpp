@@ -12,7 +12,7 @@
 // (docs/ARQUITETURA.md, "Contrato das mensagens"). O estado vira semáforo e
 // LCD; o resultado de uma leitura vira a reação da catraca, confirmada em
 // fila/{id}/reacao para a observabilidade.
-const char *BROKER = "host.wokwi.internal";
+const char *BROKER = MQTT_BROKER;  // gravado por preparar-wokwi.py
 const char *USUARIO = "consumidor";  // também o source: o broker usa o usuário como client id
 const char *TOPICO_STATUS = "sistema/consumidor/status";
 const unsigned long DURACAO_REACAO_MS = 4000;

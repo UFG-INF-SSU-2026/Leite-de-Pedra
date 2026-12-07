@@ -1,16 +1,3 @@
-# Leite de Pedra na AWS: quatro instâncias EC2 numa VPC própria.
-#
-#   banco        TimescaleDB, 5433 só para as outras instâncias
-#   broker       Mosquitto (8883, público para os ESP32) e observabilidade (8090, só o backend)
-#   processador  sem porta aberta
-#   backend      API do app e painel (8444, público)
-#
-# Cada instância tem o próprio certificado TLS, emitido aqui pela CA do projeto
-# (.local/mqtt/ca.*), então os ESP32, o app e o navegador que já confiam nela
-# continuam valendo. Senhas e chaves vêm de .local/ (scripts de configuração do
-# README) e vão para o SSM Parameter Store; cada instância só lê o próprio caminho.
-# Sem SSH: o acesso é pelo Session Manager.
-
 terraform {
   required_version = ">= 1.6"
   required_providers {
@@ -79,7 +66,6 @@ locals {
   prefixo = "/leite-de-pedra"
   conta   = data.aws_caller_identity.atual.account_id
 
-  # IPs fixos: os certificados e o .env de cada instância precisam deles antes do boot.
   ip = {
     banco       = "10.42.1.10"
     broker      = "10.42.1.11"
@@ -94,14 +80,12 @@ locals {
     backend     = "backend"
   }
 
-  # Nomes e IPs em cada certificado de servidor.
   certificados = {
     banco   = { dns = ["localhost", "banco"], ips = ["127.0.0.1", local.ip.banco] }
     broker  = { dns = ["localhost", "broker"], ips = ["127.0.0.1", local.ip.broker, aws_eip.publico["broker"].public_ip] }
     backend = { dns = ["localhost"], ips = ["127.0.0.1", local.ip.backend, aws_eip.publico["backend"].public_ip] }
   }
 
-  # O que cada instância recebe em .local/ (o mínimo que os serviços dela leem).
   arquivos = {
     banco = ["banco/servidor.crt", "banco/servidor.key", "banco/admin.password", "banco/processador.password",
     "banco/backend.password", "banco/painel.password", "banco/observador.password"]
@@ -112,7 +96,6 @@ locals {
     "mqtt/backend.password", "banco/backend.password", "banco/painel.password"]
   }
 
-  # Emitidos aqui; o resto é lido de var.segredos.
   gerados = {
     "banco/servidor.crt"   = tls_locally_signed_cert.servidor["banco"].cert_pem
     "banco/servidor.key"   = tls_private_key.servidor["banco"].private_key_pem
@@ -122,8 +105,6 @@ locals {
     "backend/servidor.key" = tls_private_key.servidor["backend"].private_key_pem
   }
 }
-
-# ---------- rede ----------
 
 resource "aws_vpc" "principal" {
   cidr_block           = "10.42.0.0/16"
@@ -135,9 +116,6 @@ resource "aws_internet_gateway" "principal" {
   vpc_id = aws_vpc.principal.id
 }
 
-# ponytail: uma sub-rede pública só, sem NAT (~US$ 32/mês). Banco e processador têm
-# IP público para baixar pacotes, mas nenhuma porta aberta para fora; sub-rede
-# privada com NAT se isso não bastar.
 resource "aws_subnet" "publica" {
   vpc_id                  = aws_vpc.principal.id
   cidr_block              = "10.42.1.0/24"
@@ -172,10 +150,9 @@ resource "aws_vpc_security_group_egress_rule" "saida" {
   cidr_ipv4         = "0.0.0.0/0"
 }
 
-# Entre instâncias: só quem usa cada porta.
 resource "aws_vpc_security_group_ingress_rule" "interna" {
   for_each = {
-    "banco-5433-broker"       = { para = "banco", porta = 5433, de = "broker" } # observabilidade
+    "banco-5433-broker"       = { para = "banco", porta = 5433, de = "broker" }
     "banco-5433-processador"  = { para = "banco", porta = 5433, de = "processador" }
     "banco-5433-backend"      = { para = "banco", porta = 5433, de = "backend" }
     "broker-8883-processador" = { para = "broker", porta = 8883, de = "processador" }
@@ -189,7 +166,6 @@ resource "aws_vpc_security_group_ingress_rule" "interna" {
   to_port                      = each.value.porta
 }
 
-# De fora: o broker para os ESP32 e o backend para o app e o painel.
 resource "aws_vpc_security_group_ingress_rule" "publica" {
   for_each = {
     for par in setproduct(["broker:8883", "backend:8444"], var.origens_publicas) :
@@ -200,6 +176,14 @@ resource "aws_vpc_security_group_ingress_rule" "publica" {
   ip_protocol       = "tcp"
   from_port         = each.value.porta
   to_port           = each.value.porta
+}
+
+resource "aws_vpc_security_group_ingress_rule" "acme" {
+  security_group_id = aws_security_group.instancia["backend"].id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
 }
 
 resource "aws_eip" "publico" {
@@ -213,8 +197,6 @@ resource "aws_eip_association" "publico" {
   allocation_id = each.value.id
   instance_id   = aws_instance.servidor[each.key].id
 }
-
-# ---------- TLS: um certificado por instância, assinado pela CA do projeto ----------
 
 resource "tls_private_key" "servidor" {
   for_each  = local.certificados
@@ -237,11 +219,9 @@ resource "tls_locally_signed_cert" "servidor" {
   cert_request_pem      = tls_cert_request.servidor[each.key].cert_request_pem
   ca_private_key_pem    = file("${var.segredos}/mqtt/ca.key")
   ca_cert_pem           = file("${var.segredos}/mqtt/ca.crt")
-  validity_period_hours = 19800 # 825 dias, como os scripts de configuração
+  validity_period_hours = 19800
   allowed_uses          = ["digital_signature", "key_encipherment", "server_auth"]
 }
-
-# ---------- segredos: /leite-de-pedra/<instância>/<caminho em .local> ----------
 
 resource "aws_ssm_parameter" "segredo" {
   for_each = toset(flatten([for instancia, lista in local.arquivos : [for f in lista : "${instancia}/${f}"]]))
@@ -249,8 +229,6 @@ resource "aws_ssm_parameter" "segredo" {
   type     = "SecureString"
   value    = try(local.gerados[regex("^[^/]+/(.+)$", each.key)[0]], file("${var.segredos}/${regex("^[^/]+/(.+)$", each.key)[0]}"))
 }
-
-# ---------- AWS do backend: fotos e rostos ----------
 
 resource "aws_s3_bucket" "fotos" {
   bucket_prefix = "leite-de-pedra-fotos-"
@@ -264,7 +242,6 @@ resource "aws_s3_bucket_public_access_block" "fotos" {
   restrict_public_buckets = true
 }
 
-# Recusadas e indeterminadas ficam 1 dia; as aceitas o backend apaga na hora.
 resource "aws_s3_bucket_lifecycle_configuration" "fotos" {
   bucket = aws_s3_bucket.fotos.id
   rule {
@@ -283,8 +260,6 @@ resource "aws_rekognition_collection" "rostos" {
   collection_id = var.colecao
 }
 
-# ---------- IAM: um perfil por instância ----------
-
 resource "aws_iam_role" "instancia" {
   for_each = local.ip
   name     = "leite-de-pedra-${each.key}"
@@ -298,8 +273,6 @@ resource "aws_iam_role" "instancia" {
   })
 }
 
-# Session Manager e os próprios segredos. Não usa AmazonSSMManagedInstanceCore:
-# ela libera ssm:GetParameter em "*", e cada instância leria os segredos das outras.
 resource "aws_iam_role_policy" "base" {
   for_each = local.ip
   name     = "sessao-e-segredos"
@@ -323,7 +296,6 @@ resource "aws_iam_role_policy" "base" {
   })
 }
 
-# Só o backend fala com a AWS (README, "Backend do app").
 resource "aws_iam_role_policy" "backend" {
   name = "rekognition-e-fotos"
   role = aws_iam_role.instancia["backend"].id
@@ -350,8 +322,6 @@ resource "aws_iam_instance_profile" "instancia" {
   role     = aws_iam_role.instancia[each.key].name
 }
 
-# ---------- instâncias ----------
-
 resource "aws_instance" "servidor" {
   for_each               = local.ip
   ami                    = data.aws_ssm_parameter.ubuntu.insecure_value
@@ -361,14 +331,11 @@ resource "aws_instance" "servidor" {
   vpc_security_group_ids = [aws_security_group.instancia[each.key].id]
   iam_instance_profile   = aws_iam_instance_profile.instancia[each.key].name
 
-  # IMDSv2 obrigatório; hop limit 2 para o contêiner do backend alcançar as credenciais.
   metadata_options {
     http_tokens                 = "required"
     http_put_response_hop_limit = 2
   }
 
-  # ponytail: os dados do banco ficam no disco raiz; recriar a instância do banco
-  # apaga o evento. Volume EBS separado se precisar sobreviver a isso.
   root_block_device {
     volume_type = "gp3"
     volume_size = 20
@@ -387,24 +354,21 @@ resource "aws_instance" "servidor" {
     ip_banco    = local.ip.banco
     ip_broker   = local.ip.broker
     sem_tls     = var.backend_sem_tls ? "1" : ""
+    dominio     = local.dominio_backend
   })
 
-  # Uma AMI nova ou um script novo não recriam o banco por acidente.
-  # Para recriar de propósito: terraform apply -replace='aws_instance.servidor["processador"]'
   lifecycle {
     ignore_changes = [ami, user_data]
   }
 
-  # Os segredos e as permissões precisam existir antes do primeiro boot.
   depends_on = [aws_ssm_parameter.segredo, aws_iam_role_policy.base, aws_iam_role_policy.backend]
 
   tags = { Name = "leite-de-pedra-${each.key}" }
 }
 
-# ---------- saídas ----------
-
 locals {
-  url_backend = "${var.backend_sem_tls ? "http" : "https"}://${aws_eip.publico["backend"].public_ip}:8444"
+  dominio_backend = "${replace(aws_eip.publico["backend"].public_ip, ".", "-")}.sslip.io"
+  url_backend     = "${var.backend_sem_tls ? "http" : "https"}://${local.dominio_backend}:8444"
 }
 
 output "painel" {
