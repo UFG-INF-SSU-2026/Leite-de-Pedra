@@ -39,7 +39,6 @@ O sistema trata a espera estimada de cada fila como contexto e a sinaliza num se
 | Diagrama e contratos | `docs/diagrama.html`, `docs/ARQUITETURA.md` e seção *Payloads* do `README.md` |
 | Testes, comandos e evidências | `entregas/Marco4/testes.md` e `entregas/Marco4/evidencias/` |
 | Artigo técnico | `entregas/Marco4/artigo.pdf` (fonte em `artigo.docx`) |
-| Registro de atendimento ao feedback | `entregas/Final/feedback.md` |
 | Apresentação final (slides) | `entregas/Final/apresentacao.pdf` e `apresentacao.pptx` |
 | Vídeo da apresentação final | link publicado no fórum da disciplina e no `README.md` |
 | Limitações | `entregas/Marco4/limitacoes.md` |
@@ -61,7 +60,7 @@ O sistema trata a espera estimada de cada fila como contexto e a sinaliza num se
 
 ## 4. Atendimento ao feedback
 
-O feedback do professor foi atendido do Marco 3 (entrega de 16/10/2026) para o Marco 4 (26/11/2026). O registro completo, no formato apontamento → alteração → evidência → situação, está em `entregas/Final/feedback.md`.
+O feedback do professor foi atendido do Marco 3 (entrega de 16/10/2026) para o Marco 4 (26/11/2026). A tabela abaixo segue o formato apontamento → alteração → evidência → situação pedido nas orientações.
 
 | Apontamento | Antes (Marco 3) | Depois (Marco 4) | Situação |
 |---|---|---|---|
