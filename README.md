@@ -16,7 +16,7 @@ Versão entregue: tag `v1.0-final`. Os artefatos da entrega final ficam em [`ent
 
 | Entrega | Onde |
 |---|---|
-| Relatório da entrega final | [`entregas/Final/relatorio-final.pdf`](entregas/Final/relatorio-final.pdf) (fonte em [`relatorio-final.md`](entregas/Final/relatorio-final.md)) |
+| Relatório da entrega final | [`entregas/Final/relatorio-final.pdf`](entregas/Final/relatorio-final.pdf) |
 | Artigo técnico | [`entregas/Marco4/artigo.pdf`](entregas/Marco4/artigo.pdf) |
 | Apresentação final (slides) | [`entregas/Final/apresentacao.pdf`](entregas/Final/apresentacao.pdf) |
 | Vídeo da apresentação final | [pasta do vídeo no Drive](https://drive.google.com/drive/folders/1nfjUPop3_lb9z4cjOaSdDVSVXmvbL7pg) |
