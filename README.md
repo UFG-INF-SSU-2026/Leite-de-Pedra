@@ -10,6 +10,18 @@ empilhar numa fila só. Na catraca, a pessoa é identificada pelo rosto: o
 backend compara a foto com a coleção do AWS Rekognition, e o processador
 decide se o ingresso vale.
 
+## Projeto final
+
+Versão entregue: tag `v1.0-final`. Os artefatos da entrega final ficam em [`entregas/Final/`](entregas/Final/); o restante do Marco 4 continua valendo e está indexado na seção seguinte.
+
+| Entrega | Onde |
+|---|---|
+| Relatório da entrega final | [`entregas/Final/relatorio-final.pdf`](entregas/Final/relatorio-final.pdf) (fonte em [`relatorio-final.md`](entregas/Final/relatorio-final.md)) |
+| Artigo técnico | [`entregas/Marco4/artigo.pdf`](entregas/Marco4/artigo.pdf) |
+| Apresentação final (slides) | [`entregas/Final/apresentacao.pdf`](entregas/Final/apresentacao.pdf) |
+| Vídeo da apresentação final | [pasta do vídeo no Drive](https://drive.google.com/drive/folders/1nfjUPop3_lb9z4cjOaSdDVSVXmvbL7pg) |
+| APK Android | [download](#marco-4) logo abaixo |
+
 ## Marco 4
 
 Os artefatos deste marco ficam em [`entregas/Marco4/`](entregas/Marco4/). Este README continua sendo o roteiro de instalação, configuração e execução.
@@ -698,3 +710,4 @@ Se precisar renovar apenas a CA e o certificado do broker, preserve as senhas co
 | [`entregas/Marco2/`](entregas/Marco2/) | Primeira integração produtor → MQTT → processador, com README e roteiro de demonstração próprios. |
 | [`entregas/Marco3/`](entregas/Marco3/) | Apresentação de segurança (TLS, autenticação e ACL), aberta direto no navegador (os terminais ao vivo dependiam do console da demo, removido). O código do Marco 3 é o próprio repositório. |
 | [`entregas/Marco4/`](entregas/Marco4/) | Marco 4: artigo, apresentação em vídeo, evidência dos testes, limitações, declaração de uso de IA, contribuições individuais e a lista do que ainda falta. |
+| [`entregas/Final/`](entregas/Final/) | Entrega final: relatório e slides da apresentação em vídeo. |
